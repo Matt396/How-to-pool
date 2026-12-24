@@ -212,8 +212,8 @@ function foulOf(res,tg,brk){
   if(res.pots.includes(0))return'In-off';
   if(res.first==null)return'Missed everything';
   if(!brk&&!tg.includes(col(res.first)))return'Hit the wrong ball first';
-  if(!brk&&tg.length===1&&tg[0]!=='k'&&res.pots.some(i=>col(i)===other(tg[0])))return'Potted the wrong colour';
-  if(!brk&&tg[0]==='k'&&res.pots.some(i=>i!==8))return'Potted the wrong colour';
+  // only the first ball down counts: yours first, then one of theirs, is not a foul
+  if(!brk&&tg.length===1&&res.pots.length&&res.pots[0]!==8&&col(res.pots[0])!==tg[0])return'Potted the wrong colour';
   return'';
 }
 function freeSpot(b){for(const x of[180,150,210,120,240,90,270,60,300])for(const y of[620,650,590,680])if(b.every(q=>!q.on||!q.id||hyp(q.x-x,q.y-y)>21))return[x,y];return[180,620]}
