@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pub 8 ball pool</title>
-<meta name="claude:search" content="A playable game of 8 ball pool with red and yellow balls on a blue-clothed British pub table, drawn in 3D with a view down the cue. Play against a computer opponent at three levels, or pass the phone between two players. Aim by touch, pull the cue to set power, and add spin. A coach studies each shot, shows a better one and lets you replay it. Also known as English pool, blackball, or reds and yellows.">
+<meta name="description" content="A playable game of 8 ball pool with red and yellow balls on a blue-clothed British pub table, drawn in 3D with a view down the cue. Play against a computer opponent at three levels, or pass the phone between two players. Aim by touch, pull the cue to set power, and add spin. A coach studies each shot, shows a better one and lets you replay it. Also known as English pool, blackball, or reds and yellows.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4a0f1c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,7 +43,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);m
 <div id="score">
 <div class="pl" id="p0"><b>You</b><div class="dots"></div></div>
 <div id="fr" aria-label="Frames won">0–0</div>
-<div class="pl" id="p1"><b>Claude</b><div class="dots"></div></div>
+<div class="pl" id="p1"><b>CPU</b><div class="dots"></div></div>
 </div>
 <p id="msg" role="status">Swipe to aim, then pull the cue down and let go.</p>
 
@@ -458,7 +458,7 @@ if(!T3){const n=cv.cloneNode();cv.replaceWith(n);cv=n;cx=cv.getContext('2d')}
 let CO={n:1,R:[],guide:'full',live:false},rec=null,rev=null,stash=null,job=null,revT=0;
 try{const d=JSON.parse(localStorage.getItem('pool8coach'));if(d&&Array.isArray(d.R))CO={...CO,...d}}catch{}
 const saveC=()=>{try{localStorage.setItem('pool8coach',JSON.stringify(CO))}catch{}};
-const names=()=>G.lvl===3?['Player 1','Player 2']:['You','Claude'];
+const names=()=>G.lvl===3?['Player 1','Player 2']:['You','CPU'];
 const isAI=()=>G.lvl<3&&G.turn===1;
 const say=t=>$('msg').textContent=t;
 const cn={r:'reds',y:'yellows',k:'the black'};
@@ -654,7 +654,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 function coach(){
   const box=$('cbox'),y=box.scrollTop,R=CO.R,last=R.length?R[R.length-1].n:CO.n,F=R.filter(r=>r.n===last),s=report(F),N=[];const pc=([a,t])=>t?Math.round(a/t*100)+'%':'–';
   N.push(el('h2','','Coach'));
-  if(!F.length)N.push(el('p','','Play some shots against Claude and I’ll study each one: your aim, your choice of ball and where you leave the white.'));
+  if(!F.length)N.push(el('p','','Play some shots against the CPU and I’ll study each one: your aim, your choice of ball and where you leave the white.'));
   else{
     N.push(el('p','',(last===CO.n&&G.over==null?'This frame':'Your last frame')+': '+s.shots+' shot'+(s.shots===1?'':'s')+' studied'+(F.some(r=>!r.o)?', still working…':'.')));
     const f=el('div','fig');for(const[v,t]of[[pc(s.pot),s.pot[1]?`pots made, ${s.pot[0]} of ${s.pot[1]}`:'no pots tried yet'],[pc(s.pos),s.pos[1]?`good position, ${s.pos[0]} of ${s.pos[1]}`:'position, once you pot'],[s.foul,s.foul===1?'foul':'fouls']]){const d=el('div');d.append(el('b','',v),el('span','',t));f.append(d)}N.push(f);
@@ -669,14 +669,11 @@ function coach(){
   }
   N.push(el('h3','','Aim line'),el('p','','Off is closest to a real table.'));const g=el('div','seg');for(const[k,t]of[['full','Full'],['short','Short'],['off','Off']]){const e=el('button',CO.guide===k?'go':'',t);e.dataset.g=k;e.setAttribute('aria-pressed',CO.guide===k);g.append(e)}N.push(g);
   const t=el('button','','Pop-up tips on the table: '+(CO.live?'on':'off'));t.dataset.t=1;N.push(t);
-  if(F.length){const c=el('button','','Copy report for Claude');c.dataset.c=1;N.push(c)}
   N.push(el('p','','I can judge aim, choices and position. I can’t see your stance, bridge or cue action, so get someone to film you for those.'));N[N.length-1].style.marginTop='14px';
   const x=el('button','go','Back to the table');x.dataset.x=1;N.push(x);box.replaceChildren(...N);box.scrollTop=y}
 function openCoach(){if(mode==='strike'||mode==='run'||rev)return;$('onew').hidden=true;$('ocoach').hidden=false;$('cob').classList.remove('dot');coach()}
-const text=()=>{const R=CO.R,l=R[R.length-1].n,F=R.filter(r=>r.n===l&&r.o),s=report(F);return`My pool frame, aim line ${CO.guide}: pots ${s.pot.join('/')}, good position ${s.pos.join('/')}, fouls ${s.foul}, missed cuts ${s.thick} thick and ${s.thin} thin.\n`+F.map((r,i)=>`${i+1}. ${r.o.name?r.o.name+` (${r.o.cut}° cut, ${pace(r.p)}, ${spinName(r.sx,r.sy)}): `:''}${r.o.t}. ${r.o.tip}`).join('\n')+'\nWhat should I practise?'};
 $('cbox').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.i)review(CO.R[+d.i]);else if(d.g){CO.guide=d.g;saveC();coach()}else if(d.t){CO.live=!CO.live;if(!CO.live)tipOff();saveC();coach()}
-  else if(d.c)navigator.clipboard.writeText(text()).then(()=>t.textContent='Copied. Paste it in our chat.',()=>t.textContent='Couldn’t copy on this device');
   else if(d.x){$('ocoach').hidden=true;if(mode==='over')menu('Frame over','Fancy another?')}};
 $('cob').onclick=openCoach;$('nco').onclick=openCoach;
 // review: a sandbox on the same table, so the real frame is put back untouched
@@ -686,7 +683,7 @@ function show(z){if(!rev||!z||mode==='run'||mode==='strike'||mode==='show')retur
 $('rm').onclick=()=>show(rev);$('rb').onclick=()=>show(rev.o.better);
 $('rv').onclick=()=>{setView(view==='top'?'cue':'top');$('rv').textContent=view==='top'?'Cue view':'Top view'};
 $('rx').onclick=()=>{if(!rev||mode==='strike'||mode==='run')return;revT++;rev=null;const s=stash;stash=null;({b,G,aim,mode}=s);drops=[];setP(0);sx=s.sx;sy=s.sy;spinUI();setView(s.view);$('rbar').hidden=true;$('bar').hidden=false;hud();if(mode==='aim')prompt();else say('Frame over.');openCoach()};
-const LV=['Claude, easy','Claude, medium','Claude, hard','Two players'];
+const LV=['CPU, easy','CPU, medium','CPU, hard','Two players'];
 function menu(h='New frame',t='Who are you playing?'){$('nh').textContent=h;$('np').textContent=t;
   $('opts').innerHTML=LV.map((n,i)=>`<button data-l="${i}" class="${i===G.lvl?'go':''}">${h==='New frame'||i!==G.lvl?n:'Play again: '+n}</button>`).join('');$('ncl').hidden=G.over!=null;$('nco').hidden=!CO.R.length;$('onew').hidden=false}
 $('new').onclick=()=>{if(mode==='aim'||mode==='over')menu()};
@@ -701,8 +698,7 @@ function start(d){
   if(d?.b?.length===16&&d.G&&d.G.over==null){b=rack();d.b.forEach(([id,x,y,on],i)=>Object.assign(b[i],{id,x,y,on}));G=d.G;const a=d.aim;begin();if(!isAI())aim=a;prompt()}
   else{if(d?.G){G.won=d.G.won;G.lvl=d.G.lvl;G.breaker=d.G.breaker}frame0()}
   viewUI();size();ro.observe($('fit'));requestAnimationFrame(loop)}
-const hot=window.claude?.hot;hot?.snapshot?.(()=>saved);
-if(hot?.ready)hot.ready(start);else start(hot?.data);
+start();
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
