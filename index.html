@@ -125,13 +125,13 @@ const col=i=>i===0?'w':i===8?'k':i<8?'r':'y';
 function rack(){
   const b=[{id:0,x:W/2,y:BAULK+44}],o='r yr rky yryr ryyry'.split(' ');let r=1,y=9;
   o.forEach((row,j)=>[...row].forEach((c,k)=>b.push({id:c==='k'?8:c==='r'?r++:y++,
-    x:W/2+(k-j/2)*R*2.04+rnd(-.15,.15),y:180+(2-j)*R*1.768+rnd(-.12,.12)})));
+    x:W/2+(k-j/2)*R*2.004+rnd(-.12,.12),y:180+(2-j)*R*1.7357+rnd(-.12,.12)})));
   b.sort((m,n)=>m.id-n.id).forEach(q=>{q.vx=q.vy=q.ox=q.oy=q.oz=0;q.on=true;q.q=[-.5,0,0,.866]});return b;
 }
-const speed=p=>110+2700*p**1.6;
+const speed=p=>110+2700*p**1.6+700*p**6;
 function strike(b,a,p,sx,sy){const v=speed(p),c=Math.cos(a),s=Math.sin(a),q=b[0],k=1.12*v/R;
   q.vx=c*v;q.vy=s*v;q.ox=-s*k*sy;q.oy=c*k*sy;q.oz=-k*sx}
-const SL=750,RO=78,K=2.5/R;
+const SL=750,RO=55,K=2.5/R;
 // friction at a contact: t is the slip direction, j the friction impulse
 function hitBalls(p,q,nx,ny,res){
   const vn=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny,jn=(vn<3?.5:.975)*vn;
@@ -149,6 +149,8 @@ function hitRail(q,nx,ny,res){
   q.vx+=jn*nx;q.vy+=jn*ny;
   const u=hyp(ux,uy,uz);if(u>1e-6){const j=Math.min(.24*jn,u/3.5);ux*=j/u;uy*=j/u;uz*=j/u;
     q.vx-=ux;q.vy-=uy;q.ox+=K*ny*uz;q.oy-=K*nx*uz;q.oz+=K*(nx*uy-ny*ux)}
+  // the nose sits above centre, so it takes most of the forward roll off the ball
+  const w=.7*(q.ox*ny-q.oy*nx);q.ox-=w*ny;q.oy+=w*nx;
   res.ev&&res.ev.push(['c',vn,q]);
 }
 // time until two points closing at (vx,vy) are r apart
@@ -235,6 +237,13 @@ function pots(b,tg,x=b[0].x,y=b[0].y){const o=[];
 function refine(b,k,p,sy){const f=a=>{const s=[{...b[0],x:k.x,y:k.y,on:true},{...b.find(q=>q.id===k.id)}],r={first:null,pots:[]};strike(s,a,p,0,sy);let n=0;while(r.first==null&&n++<900&&step(s,r));return r.first==null?null:wrap(Math.atan2(s[1].vy,s[1].vx)-k.th)};
   let a=k.a,c=a+.002,m=f(a),n=f(c);for(let i=0;i<3;i++){if(m==null||n==null||Math.abs(n-m)<1e-9)break;const d=c-n*(c-a)/(n-m);if(Math.abs(d-k.a)>.12)break;a=c;m=n;c=d;n=f(c)}
   return n!=null&&Math.abs(n)<.02?c:k.a}
+// tries a few break-offs and keeps the best; a better player tries more and hits straighter
+function*breakOff(b,lvl){b=clone(b);let best=null,bs=-1e9;const n=[2,5,8][lvl],sd=[.012,.005,.003][lvl],tries=[1,4,4][lvl];
+  for(let i=0;i<n;i++){const x=i?rnd(70,290):180,y=BAULK+rnd(8,50),k={x,y,a:Math.atan2(215-y,W/2+rnd(-4,4)-x),p:rnd(.93,1),sx:0,sy:i%3===2?-.3:0};
+    b[0].x=x;b[0].y=y;let s=0;
+    for(let j=0;j<tries;j++){const r=sim(b,k.a+(j?rnd(-sd,sd):0),k.p,k.sx,k.sy),up=r.b.filter(q=>q.on&&q.id),t=r.pots.includes(0)?-90:r.pots.includes(8)?-40:r.pots.length*45+up.filter(q=>!up.some(o=>o!==q&&hyp(o.x-q.x,o.y-q.y)<26)).length*2;s+=t/tries;yield}
+    if(s>bs)bs=s,best=k}
+  return{...best,a:best.a+rnd(-sd,sd)}}
 // yields while thinking; returns the shot
 function*think(b,g,hand,lvl,must){
   const tg=target(b,g),spots=[];b=clone(b);
@@ -272,7 +281,7 @@ function contact(b,a,p,sx,sy){const s=clone(b),r={first:null,pots:[],ev:[]};stri
   if(r.first==null)return null;const q=s.find(k=>k.id===r.first),v=hyp(q.vx,q.vy);return{id:q.id,x:q.x,y:q.y,dir:Math.atan2(q.vy,q.vx),v,direct:!r.ev.some(e=>e[0]==='c'&&e[2]===s[0])}}
 function*analyse(rec){
   const b=unpack(rec.b),g=rec.g,tg=target(b,g),r=sim(b,rec.a,rec.p,rec.sx,rec.sy),o={kind:'safety',t:'',tip:'',better:null};
-  o.foul=foulOf(r,tg,rec.brk);if(rec.brk){o.kind='break';o.t=o.foul?'Break: '+o.foul.toLowerCase():r.pots.length?'Potted off the break':'Break';o.tip=o.foul?'Take a little power off and hit the front ball full.':'Hit the front ball full. A controlled break beats a wild one.';return o}
+  o.foul=foulOf(r,tg,rec.brk);if(rec.brk){o.kind='break';o.t=o.foul?'Break: '+o.foul.toLowerCase():r.pots.length?'Potted off the break':'Break';o.tip=o.foul?'Take a little power off and hit the front ball full.':'Pull all the way down and hit the front ball full. Breaking from the side of the D can open them up more.';return o}
   yield;
   const opt=pots(b,tg),c=contact(b,rec.a,rec.p,rec.sx,rec.sy),own=r.pots.filter(i=>i&&tg.includes(col(i)));let k=null;
   if(c&&c.direct&&tg.includes(col(c.id))){const po=r.b.find(q=>q.id===c.id);
@@ -472,7 +481,7 @@ function hud(){
 function prompt(pre=''){
   const n=names()[G.turn],me=n==='You',g=G.grp[G.turn],t=target(b,g);
   let s=pre?pre+' ':'';
-  if(G.brk)s+=me?'You break. Swipe to aim, pull the cue down to shoot.':n+' to break.';
+  if(G.brk)s+=me?'You break. Pull right down and hit the front ball full. Top view lets you move the white.':n+' to break.';
   else{s+=(me?'You’re':n+' is')+' on '+(g?cn[t[0]]:'either colour')+(G.shots>1?', two shots':'')+'.';}
   if(G.hand&&!isAI()&&!G.brk)s+=G.must?' Drag the white behind the line.':' You can drag the white behind the line, then tap Cue view.';
   say(s);
@@ -483,8 +492,7 @@ function save(){saved=JSON.parse(JSON.stringify(pack()));try{localStorage.setIte
 function setView(v){if(v===view)return;view=v;camT=performance.now();viewUI()}
 function viewUI(){const e=$('view');e.hidden=!T3;e.disabled=view==='watch';e.textContent=view==='top'?'Cue view':'Top view'}
 function begin(){mode='aim';p=0;sx=sy=0;setP(0);spinUI();ai=null;plan=null;
-  if(isAI()){aiT=performance.now();ai=G.brk?null:think(b,G.grp[1],G.hand,G.lvl,G.must);
-    if(G.brk){b[0].x=rnd(150,210);const a=Math.atan2(215-b[0].y,W/2+rnd(-3,3)-b[0].x);plan={x:b[0].x,y:b[0].y,a,p:rnd(.9,1),sx:0,sy:0}}}
+  if(isAI()){aiT=performance.now();ai=G.brk?breakOff(b,G.lvl):think(b,G.grp[1],G.hand,G.lvl,G.must)}
   else if(!G.brk){const tg=target(b,G.grp[G.turn]),q=pots(b,tg)[0],k=b.filter(k=>k.on&&tg.includes(col(k.id))).sort((m,n)=>hyp(m.x-b[0].x,m.y-b[0].y)-hyp(n.x-b[0].x,n.y-b[0].y))[0];
     const m=q?b.find(z=>z.id===q.id):k;aim=Math.atan2(m.y-b[0].y,m.x-b[0].x)}
   setView(isAI()?'watch':G.hand&&!G.brk?'top':pref);
